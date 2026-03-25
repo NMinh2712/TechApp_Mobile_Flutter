@@ -348,3 +348,83 @@ class StockMovement {
     'staffId': staffId,
   };
 }
+
+class ChatMessage {
+  final int? id;
+  final int senderId;
+  final int receiverId;
+  final String message;
+  final DateTime createdAt;
+  final int isRead;
+
+  ChatMessage({
+    this.id,
+    required this.senderId,
+    required this.receiverId,
+    required this.message,
+    required this.createdAt,
+    this.isRead = 0,
+  });
+
+  factory ChatMessage.fromMap(Map<String, dynamic> map) => ChatMessage(
+    id: map['id'] as int?,
+    senderId: map['senderId'] as int,
+    receiverId: map['receiverId'] as int,
+    message: map['message'] as String,
+    createdAt: DateTime.parse(map['createdAt'] as String),
+    isRead: map['isRead'] as int? ?? 0,
+  );
+
+  Map<String, dynamic> toMap() => {
+    if (id != null) 'id': id,
+    'senderId': senderId,
+    'receiverId': receiverId,
+    'message': message,
+    'createdAt': createdAt.toIso8601String(),
+    'isRead': isRead,
+  };
+}
+
+class AppNotification {
+  final int? id;
+  final int userId;
+  final String title;
+  final String body;
+  final String type; // order, chat, system
+  final int? relatedId;
+  final DateTime createdAt;
+  final int isRead;
+
+  AppNotification({
+    this.id,
+    required this.userId,
+    required this.title,
+    required this.body,
+    required this.type,
+    this.relatedId,
+    required this.createdAt,
+    this.isRead = 0,
+  });
+
+  factory AppNotification.fromMap(Map<String, dynamic> map) => AppNotification(
+    id: map['id'] as int?,
+    userId: map['userId'] as int,
+    title: map['title'] as String,
+    body: map['body'] as String,
+    type: map['type'] as String,
+    relatedId: map['relatedId'] as int?,
+    createdAt: DateTime.parse(map['createdAt'] as String),
+    isRead: map['isRead'] as int? ?? 0,
+  );
+
+  Map<String, dynamic> toMap() => {
+    if (id != null) 'id': id,
+    'userId': userId,
+    'title': title,
+    'body': body,
+    'type': type,
+    'relatedId': relatedId,
+    'createdAt': createdAt.toIso8601String(),
+    'isRead': isRead,
+  };
+}

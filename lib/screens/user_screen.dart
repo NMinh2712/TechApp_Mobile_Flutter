@@ -13,6 +13,9 @@ class UserScreen extends StatefulWidget {
 }
 
 class _UserScreenState extends State<UserScreen> {
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -62,10 +65,21 @@ class _UserScreenState extends State<UserScreen> {
                     },
                   ),
                   DropdownButtonFormField<String>(
-                    value: roleController.text,
+                    value:
+                        [
+                          'Admin',
+                          'Staff',
+                          'customer',
+                        ].contains(roleController.text)
+                        ? roleController.text
+                        : 'Staff',
                     items: const [
                       DropdownMenuItem(value: 'Admin', child: Text('Admin')),
                       DropdownMenuItem(value: 'Staff', child: Text('Staff')),
+                      DropdownMenuItem(
+                        value: 'customer',
+                        child: Text('Customer'),
+                      ),
                     ],
                     onChanged: (v) => roleController.text = v ?? 'Staff',
                     decoration: const InputDecoration(labelText: 'Role'),
@@ -109,8 +123,25 @@ class _UserScreenState extends State<UserScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = Provider.of<UserProvider>(context);
+    final allUsers = provider.items.cast<User>();
+    final filtered = _searchQuery.isEmpty
+        ? allUsers
+        : allUsers
+              .where(
+                (u) =>
+                    u.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+                    u.email.toLowerCase().contains(_searchQuery.toLowerCase()),
+              )
+              .toList();
+
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Column(
@@ -128,14 +159,36 @@ class _UserScreenState extends State<UserScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Search by name or email...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+          const SizedBox(height: 8),
           Expanded(
-            child: provider.items.isEmpty
-                ? const Center(child: Text('No users yet'))
+            child: filtered.isEmpty
+                ? const Center(child: Text('No users found'))
                 : ListView.builder(
-                    itemCount: provider.items.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final user = provider.items[index] as User;
+                      final user = filtered[index];
                       return Card(
                         child: ListTile(
                           title: Text(user.name),

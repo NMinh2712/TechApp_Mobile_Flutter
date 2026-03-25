@@ -16,6 +16,9 @@ class StockMovementScreen extends StatefulWidget {
 class _StockMovementScreenState extends State<StockMovementScreen> {
   List<Product> products = [];
   List<User> users = [];
+  String _searchQuery = '';
+  String _typeFilter = 'All';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -164,8 +167,29 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = Provider.of<StockMovementProvider>(context);
+    final allMoves = provider.items.cast<StockMovement>();
+    final filtered = allMoves.where((move) {
+      if (_typeFilter != 'All' && move.type != _typeFilter) return false;
+      if (_searchQuery.isNotEmpty) {
+        final prod = products.firstWhere(
+          (p) => p.id == move.productId,
+          orElse: () =>
+              Product(id: 0, name: '', price: 0, categoryId: 0, stock: 0),
+        );
+        final q = _searchQuery.toLowerCase();
+        if (!prod.name.toLowerCase().contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Column(
@@ -183,14 +207,55 @@ class _StockMovementScreenState extends State<StockMovementScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Search by product name...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: ['All', 'IN', 'OUT']
+                  .map(
+                    (s) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: Text(s),
+                        selected: _typeFilter == s,
+                        onSelected: (_) => setState(() => _typeFilter = s),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          const SizedBox(height: 8),
           Expanded(
-            child: provider.items.isEmpty
-                ? const Center(child: Text('No stock movements yet'))
+            child: filtered.isEmpty
+                ? const Center(child: Text('No movements found'))
                 : ListView.builder(
-                    itemCount: provider.items.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final move = provider.items[index] as StockMovement;
+                      final move = filtered[index];
                       final prod = products.firstWhere(
                         (p) => p.id == move.productId,
                         orElse: () => Product(

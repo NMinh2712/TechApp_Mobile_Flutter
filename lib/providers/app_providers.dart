@@ -357,9 +357,7 @@ class OrderProvider extends BaseProvider<Order> {
           [item.quantity, item.productId, item.quantity],
         );
         if (updatedCount == 0) {
-          throw Exception(
-            'Insufficient stock for productId=${item.productId}',
-          );
+          throw Exception('Insufficient stock for productId=${item.productId}');
         }
       }
     });
@@ -417,5 +415,184 @@ class StockMovementProvider extends BaseProvider<StockMovement> {
     if (item.id == null) return;
     await _db.update('stock_movements', item.toMap(), item.id!);
     await load();
+  }
+}
+
+class ChatProvider extends ChangeNotifier {
+  final DatabaseHelper _db = DatabaseHelper();
+
+  List<ChatMessage> _messages = [];
+  List<ChatMessage> get messages => _messages;
+
+  /// Load conversation between two users
+  Future<void> loadConversation(int userId1, int userId2) async {
+    final rows = await _db.rawQuery(
+      'SELECT * FROM chat_messages WHERE (senderId = ? AND receiverId = ?) OR (senderId = ? AND receiverId = ?) ORDER BY createdAt ASC',
+      [userId1, userId2, userId2, userId1],
+    );
+    _messages = rows.map((e) => ChatMessage.fromMap(e)).toList();
+    notifyListeners();
+  }
+
+  /// Send a message and create a notification for the receiver
+  Future<void> sendMessage(
+    ChatMessage msg,
+    NotificationProvider notifProvider,
+  ) async {
+    await _db.insert('chat_messages', msg.toMap());
+
+    // Create notification for receiver
+    final senderRows = await _db.rawQuery(
+      'SELECT name FROM users WHERE id = ?',
+      [msg.senderId],
+    );
+    final senderName = senderRows.isNotEmpty
+        ? senderRows.first['name'] as String
+        : 'Someone';
+    await notifProvider.create(
+      AppNotification(
+        userId: msg.receiverId,
+        title: 'New message from $senderName',
+        body: msg.message.length > 50
+            ? '${msg.message.substring(0, 50)}...'
+            : msg.message,
+        type: 'chat',
+        relatedId: msg.senderId,
+        createdAt: DateTime.now(),
+      ),
+    );
+
+    await loadConversation(msg.senderId, msg.receiverId);
+  }
+
+  /// Mark all messages in a conversation as read for a user
+  Future<void> markAsRead(int currentUserId, int otherUserId) async {
+    final db = await _db.database;
+    await db.rawUpdate(
+      'UPDATE chat_messages SET isRead = 1 WHERE senderId = ? AND receiverId = ? AND isRead = 0',
+      [otherUserId, currentUserId],
+    );
+    await loadConversation(currentUserId, otherUserId);
+  }
+
+  /// Get list of conversations (distinct users the current user has chatted with)
+  Future<List<Map<String, dynamic>>> getConversations(int currentUserId) async {
+    // Get distinct user IDs
+    final rows = await _db.rawQuery(
+      '''
+      SELECT DISTINCT
+        CASE WHEN senderId = ? THEN receiverId ELSE senderId END AS otherUserId
+      FROM chat_messages
+      WHERE senderId = ? OR receiverId = ?
+    ''',
+      [currentUserId, currentUserId, currentUserId],
+    );
+
+    final conversations = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final otherUserId = row['otherUserId'] as int;
+      final userRow = await _db.getById('users', otherUserId);
+      if (userRow == null) continue;
+
+      // Get last message
+      final lastMsgRows = await _db.rawQuery(
+        'SELECT * FROM chat_messages WHERE (senderId = ? AND receiverId = ?) OR (senderId = ? AND receiverId = ?) ORDER BY createdAt DESC LIMIT 1',
+        [currentUserId, otherUserId, otherUserId, currentUserId],
+      );
+
+      // Count unread
+      final unreadRows = await _db.rawQuery(
+        'SELECT COUNT(*) as cnt FROM chat_messages WHERE senderId = ? AND receiverId = ? AND isRead = 0',
+        [otherUserId, currentUserId],
+      );
+      final unreadCount = unreadRows.isNotEmpty
+          ? (unreadRows.first['cnt'] as int? ?? 0)
+          : 0;
+
+      conversations.add({
+        'user': User.fromMap(userRow),
+        'lastMessage': lastMsgRows.isNotEmpty
+            ? ChatMessage.fromMap(lastMsgRows.first)
+            : null,
+        'unreadCount': unreadCount,
+      });
+    }
+
+    // Sort by last message time (newest first)
+    conversations.sort((a, b) {
+      final aTime =
+          (a['lastMessage'] as ChatMessage?)?.createdAt ?? DateTime(2000);
+      final bTime =
+          (b['lastMessage'] as ChatMessage?)?.createdAt ?? DateTime(2000);
+      return bTime.compareTo(aTime);
+    });
+
+    return conversations;
+  }
+
+  /// Get users available to chat with (for admin/staff: all users; for customer: admin+staff only)
+  Future<List<User>> getAvailableChatUsers(
+    int currentUserId,
+    String currentRole,
+  ) async {
+    List<Map<String, dynamic>> rows;
+    if (currentRole.toLowerCase() == 'customer') {
+      rows = await _db.rawQuery(
+        "SELECT * FROM users WHERE id != ? AND (LOWER(role) = 'admin' OR LOWER(role) = 'staff') ORDER BY name ASC",
+        [currentUserId],
+      );
+    } else {
+      rows = await _db.rawQuery(
+        'SELECT * FROM users WHERE id != ? ORDER BY name ASC',
+        [currentUserId],
+      );
+    }
+    return rows.map((e) => User.fromMap(e)).toList();
+  }
+}
+
+class NotificationProvider extends ChangeNotifier {
+  final DatabaseHelper _db = DatabaseHelper();
+
+  List<AppNotification> _notifications = [];
+  List<AppNotification> get notifications => _notifications;
+
+  int get unreadCount => _notifications.where((n) => n.isRead == 0).length;
+
+  Future<void> load(int userId) async {
+    final rows = await _db.rawQuery(
+      'SELECT * FROM notifications WHERE userId = ? ORDER BY createdAt DESC',
+      [userId],
+    );
+    _notifications = rows.map((e) => AppNotification.fromMap(e)).toList();
+    notifyListeners();
+  }
+
+  Future<void> create(AppNotification notification) async {
+    await _db.insert('notifications', notification.toMap());
+    // Auto-reload if we know the userId
+    await load(notification.userId);
+  }
+
+  Future<void> markAsRead(int notificationId, int userId) async {
+    final db = await _db.database;
+    await db.rawUpdate('UPDATE notifications SET isRead = 1 WHERE id = ?', [
+      notificationId,
+    ]);
+    await load(userId);
+  }
+
+  Future<void> markAllAsRead(int userId) async {
+    final db = await _db.database;
+    await db.rawUpdate(
+      'UPDATE notifications SET isRead = 1 WHERE userId = ? AND isRead = 0',
+      [userId],
+    );
+    await load(userId);
+  }
+
+  Future<void> delete(int notificationId, int userId) async {
+    await _db.delete('notifications', notificationId);
+    await load(userId);
   }
 }

@@ -1,7 +1,6 @@
 import 'dart:async';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 class DatabaseHelper {
@@ -18,12 +17,16 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDb() async {
-    final Directory documentsDirectory =
-        await getApplicationDocumentsDirectory();
-    final String path = join(documentsDirectory.path, 'prm_local_app.db');
+    String path;
+    if (kIsWeb) {
+      path = 'prm_local_app.db';
+    } else {
+      final dbPath = await getDatabasesPath();
+      path = join(dbPath, 'prm_local_app.db');
+    }
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -130,22 +133,72 @@ class DatabaseHelper {
       );
     ''');
 
+    await db.execute('''
+      CREATE TABLE chat_messages(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        senderId INTEGER NOT NULL,
+        receiverId INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        createdAt TEXT NOT NULL,
+        isRead INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY(senderId) REFERENCES users(id),
+        FOREIGN KEY(receiverId) REFERENCES users(id)
+      );
+    ''');
+
+    await db.execute('''
+      CREATE TABLE notifications(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        type TEXT NOT NULL,
+        relatedId INTEGER,
+        createdAt TEXT NOT NULL,
+        isRead INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY(userId) REFERENCES users(id)
+      );
+    ''');
+
     await _seedData(db);
   }
 
-  Future<void> _onUpgrade(
-    Database db,
-    int oldVersion,
-    int newVersion,
-  ) async {
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       try {
         await db.execute(
           "ALTER TABLE users ADD COLUMN history_orders TEXT NOT NULL DEFAULT '[]'",
         );
-      } catch (_) {
-        // Ignore if the column already exists or migration fails.
-      }
+      } catch (_) {}
+    }
+    if (oldVersion < 3) {
+      try {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS chat_messages(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            senderId INTEGER NOT NULL,
+            receiverId INTEGER NOT NULL,
+            message TEXT NOT NULL,
+            createdAt TEXT NOT NULL,
+            isRead INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY(senderId) REFERENCES users(id),
+            FOREIGN KEY(receiverId) REFERENCES users(id)
+          );
+        ''');
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS notifications(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            userId INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            type TEXT NOT NULL,
+            relatedId INTEGER,
+            createdAt TEXT NOT NULL,
+            isRead INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY(userId) REFERENCES users(id)
+          );
+        ''');
+      } catch (_) {}
     }
   }
 

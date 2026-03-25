@@ -17,6 +17,9 @@ class OrderScreen extends StatefulWidget {
 class _OrderScreenState extends State<OrderScreen> {
   List<User> users = [];
   List<Product> products = [];
+  String _searchQuery = '';
+  String _statusFilter = 'All';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -106,14 +109,14 @@ class _OrderScreenState extends State<OrderScreen> {
                               decoration: const InputDecoration(
                                 labelText: 'Product',
                               ),
-                            isExpanded: true,
+                              isExpanded: true,
                               items: products
                                   .map(
                                     (prod) => DropdownMenuItem(
                                       value: prod.id,
-                                    child: Text(
-                                      prod.name,
-                                      overflow: TextOverflow.ellipsis,
+                                      child: Text(
+                                        prod.name,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   )
@@ -240,8 +243,33 @@ class _OrderScreenState extends State<OrderScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = Provider.of<OrderProvider>(context);
+    final allOrders = provider.items.cast<Order>();
+    final filtered = allOrders.where((ord) {
+      if (_statusFilter != 'All' && ord.status != _statusFilter) return false;
+      if (_searchQuery.isNotEmpty) {
+        final user = users.firstWhere(
+          (u) => u.id == ord.userId,
+          orElse: () =>
+              User(id: 0, name: '', email: '', password: '', role: ''),
+        );
+        final q = _searchQuery.toLowerCase();
+        if (!user.name.toLowerCase().contains(q) &&
+            !ord.id.toString().contains(q) &&
+            !ord.status.toLowerCase().contains(q)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Column(
@@ -259,14 +287,55 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Search by order ID, user, status...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: ['All', 'Pending', 'Processed', 'Delivered']
+                  .map(
+                    (s) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: Text(s),
+                        selected: _statusFilter == s,
+                        onSelected: (_) => setState(() => _statusFilter = s),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          const SizedBox(height: 8),
           Expanded(
-            child: provider.items.isEmpty
-                ? const Center(child: Text('No orders yet'))
+            child: filtered.isEmpty
+                ? const Center(child: Text('No orders found'))
                 : ListView.builder(
-                    itemCount: provider.items.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final ord = provider.items[index] as Order;
+                      final ord = filtered[index];
                       final user = users.firstWhere(
                         (u) => u.id == ord.userId,
                         orElse: () => User(

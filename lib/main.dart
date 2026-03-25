@@ -1,17 +1,23 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:project_prm/providers/app_providers.dart';
 import 'package:project_prm/database/database_helper.dart';
-import 'package:project_prm/screens/customer_home_screen.dart';
+import 'package:project_prm/screens/customer/customer_main_screen.dart';
 import 'package:project_prm/screens/home_screen.dart';
 import 'package:project_prm/screens/login_screen.dart';
 import 'package:project_prm/screens/register_screen.dart';
 import 'package:project_prm/screens/reset_password_screen.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) {
+    databaseFactory = databaseFactoryFfiWeb;
+  }
   // Reset seed data once after local schema/UI iterations.
   const seedResetKey = 'prm_local_seed_reset_v1';
   const seedResetValue = 1;
@@ -21,8 +27,6 @@ void main() async {
       await DatabaseHelper().resetLocalSeedData();
       await prefs.setInt(seedResetKey, seedResetValue);
     } catch (e) {
-      // Don't block app start if reset fails; user can still use normal flows.
-      // ignore: avoid_print
       print('Local seed reset failed: $e');
     }
   }
@@ -42,13 +46,15 @@ class ProjectPrmLocalApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => UserProvider()..load()),
-        ChangeNotifierProvider(create: (_) => CategoryProvider()..load()),
-        ChangeNotifierProvider(create: (_) => ProductProvider()..load()),
-        ChangeNotifierProvider(create: (_) => TagProvider()..load()),
-        ChangeNotifierProvider(create: (_) => InventoryProvider()..load()),
-        ChangeNotifierProvider(create: (_) => OrderProvider()..load()),
-        ChangeNotifierProvider(create: (_) => StockMovementProvider()..load()),
+        ChangeNotifierProvider(create: (_) => UserProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
+        ChangeNotifierProvider(create: (_) => ProductProvider()),
+        ChangeNotifierProvider(create: (_) => TagProvider()),
+        ChangeNotifierProvider(create: (_) => InventoryProvider()),
+        ChangeNotifierProvider(create: (_) => OrderProvider()),
+        ChangeNotifierProvider(create: (_) => StockMovementProvider()),
+        ChangeNotifierProvider(create: (_) => ChatProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
         ChangeNotifierProvider(create: (_) => LoadingNotifier()),
         ChangeNotifierProvider(create: (_) => CartProvider()),
       ],
@@ -90,7 +96,7 @@ class RootScreen extends StatelessWidget {
     }
     final role = auth.user?.role.toLowerCase();
     if (role == 'customer') {
-      return const CustomerHomeScreen();
+      return const CustomerMainScreen();
     }
     return const HomeScreen();
   }

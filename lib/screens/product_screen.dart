@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:project_prm/models/models.dart';
@@ -16,6 +14,8 @@ class ProductScreen extends StatefulWidget {
 
 class _ProductScreenState extends State<ProductScreen> {
   List<Category> categories = [];
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -31,6 +31,32 @@ class _ProductScreenState extends State<ProductScreen> {
       });
       Provider.of<ProductProvider>(context, listen: false).load();
     });
+  }
+
+  Future<String?> _pickImageName() async {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Image Path'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'e.g. assets/images/product.png',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showForm(Product? product) async {
@@ -105,26 +131,15 @@ class _ProductScreenState extends State<ProductScreen> {
                     children: [
                       ElevatedButton(
                         onPressed: () async {
-                          final result = await FilePicker.platform.pickFiles(
-                            type: FileType.image,
-                          );
-                          if (result != null &&
-                              result.files.single.path != null) {
-                            setState(
-                              () => imagePath = result.files.single.path!,
-                            );
+                          final name = await _pickImageName();
+                          if (name != null) {
+                            setState(() => imagePath = name);
                           }
                         },
                         child: const Text('Select Image'),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          imagePath == null
-                              ? 'No image'
-                              : File(imagePath!).path.split('/').last,
-                        ),
-                      ),
+                      Expanded(child: Text(imagePath ?? 'No image')),
                     ],
                   ),
                 ],
@@ -168,8 +183,24 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ProductProvider>(context);
+    final allProducts = provider.items.cast<Product>();
+    final filtered = _searchQuery.isEmpty
+        ? allProducts
+        : allProducts
+              .where(
+                (p) =>
+                    p.name.toLowerCase().contains(_searchQuery.toLowerCase()),
+              )
+              .toList();
+
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Column(
@@ -187,10 +218,32 @@ class _ProductScreenState extends State<ProductScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Search products by name...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+          const SizedBox(height: 8),
           Expanded(
-            child: provider.items.isEmpty
-                ? const Center(child: Text('No products yet'))
+            child: filtered.isEmpty
+                ? const Center(child: Text('No products found'))
                 : GridView.builder(
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
@@ -199,9 +252,9 @@ class _ProductScreenState extends State<ProductScreen> {
                           crossAxisSpacing: 8,
                           mainAxisSpacing: 8,
                         ),
-                    itemCount: provider.items.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final product = provider.items[index] as Product;
+                      final product = filtered[index];
                       return Card(
                         child: Padding(
                           padding: const EdgeInsets.all(8.0),
@@ -209,13 +262,7 @@ class _ProductScreenState extends State<ProductScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: product.imagePath != null
-                                    ? Image.file(
-                                        File(product.imagePath!),
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                      )
-                                    : const Icon(Icons.image, size: 60),
+                                child: const Icon(Icons.image, size: 60),
                               ),
                               const SizedBox(height: 8),
                               Text(

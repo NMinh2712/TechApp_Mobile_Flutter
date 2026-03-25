@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:project_prm/models/models.dart';
@@ -15,12 +13,41 @@ class CategoryScreen extends StatefulWidget {
 }
 
 class _CategoryScreenState extends State<CategoryScreen> {
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<CategoryProvider>(context, listen: false).load();
     });
+  }
+
+  Future<String?> _pickImageName() async {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Image Path'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'e.g. assets/images/cat.png',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showForm(Category? category) async {
@@ -56,26 +83,15 @@ class _CategoryScreenState extends State<CategoryScreen> {
                     children: [
                       ElevatedButton(
                         onPressed: () async {
-                          final result = await FilePicker.platform.pickFiles(
-                            type: FileType.image,
-                          );
-                          if (result != null &&
-                              result.files.single.path != null) {
-                            setState(
-                              () => imagePath = result.files.single.path,
-                            );
+                          final name = await _pickImageName();
+                          if (name != null) {
+                            setState(() => imagePath = name);
                           }
                         },
                         child: const Text('Select Image'),
                       ),
                       const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          imagePath == null
-                              ? 'No image'
-                              : File(imagePath!).path.split('/').last,
-                        ),
-                      ),
+                      Expanded(child: Text(imagePath ?? 'No image')),
                     ],
                   ),
                 ],
@@ -116,8 +132,24 @@ class _CategoryScreenState extends State<CategoryScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = Provider.of<CategoryProvider>(context);
+    final allCategories = provider.items.cast<Category>();
+    final filtered = _searchQuery.isEmpty
+        ? allCategories
+        : allCategories
+              .where(
+                (c) =>
+                    c.name.toLowerCase().contains(_searchQuery.toLowerCase()),
+              )
+              .toList();
+
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Column(
@@ -135,24 +167,39 @@ class _CategoryScreenState extends State<CategoryScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Search categories...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+          const SizedBox(height: 8),
           Expanded(
-            child: provider.items.isEmpty
-                ? const Center(child: Text('No categories yet'))
+            child: filtered.isEmpty
+                ? const Center(child: Text('No categories found'))
                 : ListView.builder(
-                    itemCount: provider.items.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final category = provider.items[index] as Category;
+                      final category = filtered[index];
                       return Card(
                         child: ListTile(
-                          leading: category.imagePath != null
-                              ? Image.file(
-                                  File(category.imagePath!),
-                                  width: 48,
-                                  height: 48,
-                                  fit: BoxFit.cover,
-                                )
-                              : const Icon(Icons.category),
+                          leading: const Icon(Icons.category),
                           title: Text(category.name),
                           subtitle: Text(category.description ?? ''),
                           trailing: Wrap(

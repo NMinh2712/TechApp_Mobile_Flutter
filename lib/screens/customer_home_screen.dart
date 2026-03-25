@@ -24,9 +24,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<ProductProvider>(context, listen: false).load();
-      Provider.of<CategoryProvider>(context, listen: false).load();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Provider.of<ProductProvider>(context, listen: false).load();
+      await Provider.of<CategoryProvider>(context, listen: false).load();
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final cartProvider = Provider.of<CartProvider>(context, listen: false);
       if (authProvider.user != null) {

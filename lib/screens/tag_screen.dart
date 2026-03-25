@@ -13,6 +13,9 @@ class TagScreen extends StatefulWidget {
 }
 
 class _TagScreenState extends State<TagScreen> {
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -93,8 +96,24 @@ class _TagScreenState extends State<TagScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = Provider.of<TagProvider>(context);
+    final allTags = provider.items.cast<Tag>();
+    final filtered = _searchQuery.isEmpty
+        ? allTags
+        : allTags
+              .where(
+                (t) =>
+                    t.name.toLowerCase().contains(_searchQuery.toLowerCase()),
+              )
+              .toList();
+
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Column(
@@ -112,14 +131,36 @@ class _TagScreenState extends State<TagScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Search tags...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+          const SizedBox(height: 8),
           Expanded(
-            child: provider.items.isEmpty
-                ? const Center(child: Text('No tags yet'))
+            child: filtered.isEmpty
+                ? const Center(child: Text('No tags found'))
                 : ListView.builder(
-                    itemCount: provider.items.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final tag = provider.items[index] as Tag;
+                      final tag = filtered[index];
                       return Card(
                         child: ListTile(
                           leading: CircleAvatar(
