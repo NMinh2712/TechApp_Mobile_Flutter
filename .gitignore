@@ -32,6 +32,8 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/reset_mail_api/node_modules/
+/reset_mail_api/.env
 
 # Symbolication related
 app.*.symbols

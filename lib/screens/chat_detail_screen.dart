@@ -92,11 +92,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Color _roleColor(String role) {
     switch (role.toLowerCase()) {
       case 'admin':
-        return Colors.red;
+        return const Color(0xFFE53935);
       case 'staff':
-        return Colors.blue;
+        return const Color(0xFF1565C0);
       default:
-        return Colors.green;
+        return const Color(0xFF43A047);
     }
   }
 
@@ -243,14 +243,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: isMe
-                                  ? Colors.blueAccent
-                                  : Colors.grey.shade200,
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Colors.white,
                               borderRadius: BorderRadius.only(
-                                topLeft: const Radius.circular(16),
-                                topRight: const Radius.circular(16),
-                                bottomLeft: Radius.circular(isMe ? 16 : 4),
-                                bottomRight: Radius.circular(isMe ? 4 : 16),
+                                topLeft: const Radius.circular(18),
+                                topRight: const Radius.circular(18),
+                                bottomLeft: Radius.circular(isMe ? 18 : 4),
+                                bottomRight: Radius.circular(isMe ? 4 : 18),
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.04),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: Column(
                               crossAxisAlignment: isMe
@@ -304,14 +311,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           ),
           // Message input
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: Colors.white,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.grey.shade300,
-                  blurRadius: 4,
-                  offset: const Offset(0, -1),
+                  color: Colors.black.withOpacity(0.06),
+                  blurRadius: 8,
+                  offset: const Offset(0, -2),
                 ),
               ],
             ),
@@ -326,12 +333,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       decoration: InputDecoration(
                         hintText: 'Type a message...',
                         filled: true,
-                        fillColor: Colors.grey.shade100,
+                        fillColor: const Color(0xFFF0F2F5),
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+                          horizontal: 20,
+                          vertical: 12,
                         ),
                         border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                           borderSide: BorderSide.none,
                         ),
@@ -340,7 +355,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   ),
                   const SizedBox(width: 8),
                   CircleAvatar(
-                    backgroundColor: Colors.blueAccent,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     child: IconButton(
                       icon: const Icon(
                         Icons.send,

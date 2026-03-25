@@ -31,7 +31,10 @@ class _UserScreenState extends State<UserScreen> {
     final passwordController = TextEditingController(
       text: user?.password ?? '',
     );
-    final roleController = TextEditingController(text: user?.role ?? 'Staff');
+    final roleController = TextEditingController(
+      text: (user?.role.toLowerCase() == 'staff') ? 'staff' : 'customer',
+    );
+    final isAdminUser = user?.role.toLowerCase() == 'admin';
 
     await showDialog<void>(
       context: context,
@@ -64,26 +67,30 @@ class _UserScreenState extends State<UserScreen> {
                       return null;
                     },
                   ),
-                  DropdownButtonFormField<String>(
-                    value:
-                        [
-                          'Admin',
-                          'Staff',
-                          'customer',
-                        ].contains(roleController.text)
-                        ? roleController.text
-                        : 'Staff',
-                    items: const [
-                      DropdownMenuItem(value: 'Admin', child: Text('Admin')),
-                      DropdownMenuItem(value: 'Staff', child: Text('Staff')),
-                      DropdownMenuItem(
-                        value: 'customer',
-                        child: Text('Customer'),
+                  if (isAdminUser)
+                    TextFormField(
+                      initialValue: 'Admin',
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Role',
+                        helperText: 'Admin role is protected',
                       ),
-                    ],
-                    onChanged: (v) => roleController.text = v ?? 'Staff',
-                    decoration: const InputDecoration(labelText: 'Role'),
-                  ),
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      value: ['staff', 'customer'].contains(roleController.text)
+                          ? roleController.text
+                          : 'customer',
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'customer',
+                          child: Text('User'),
+                        ),
+                        DropdownMenuItem(value: 'staff', child: Text('Staff')),
+                      ],
+                      onChanged: (v) => roleController.text = v ?? 'customer',
+                      decoration: const InputDecoration(labelText: 'Role'),
+                    ),
                 ],
               ),
             ),
@@ -105,7 +112,11 @@ class _UserScreenState extends State<UserScreen> {
                   name: nameController.text.trim(),
                   email: emailController.text.trim(),
                   password: passwordController.text.trim(),
-                  role: roleController.text.trim(),
+                  role: isAdminUser ? user!.role : roleController.text.trim(),
+                  isBanned: user?.isBanned ?? false,
+                  phone: user?.phone,
+                  address: user?.address,
+                  historyOrders: user?.historyOrders ?? const [],
                 );
                 if (user == null) {
                   await provider.create(newUser);
@@ -131,6 +142,7 @@ class _UserScreenState extends State<UserScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<UserProvider>(context);
+    final authUser = Provider.of<AuthProvider>(context, listen: false).user;
     final allUsers = provider.items.cast<User>();
     final filtered = _searchQuery.isEmpty
         ? allUsers
@@ -189,10 +201,27 @@ class _UserScreenState extends State<UserScreen> {
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final user = filtered[index];
+                      final isAdminUser = user.role.toLowerCase() == 'admin';
+                      final canBan = !isAdminUser;
                       return Card(
                         child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: user.isBanned
+                                ? Colors.red.shade100
+                                : Colors.blue.shade100,
+                            child: Icon(
+                              user.isBanned ? Icons.block : Icons.person,
+                              color: user.isBanned ? Colors.red : Colors.blue,
+                            ),
+                          ),
                           title: Text(user.name),
-                          subtitle: Text('${user.email} • ${user.role}'),
+                          subtitle: Text(
+                            '${user.email} • ${isAdminUser
+                                ? 'Admin'
+                                : user.role.toLowerCase() == 'staff'
+                                ? 'Staff'
+                                : 'User'} • ${user.isBanned ? 'Banned' : 'Active'}',
+                          ),
                           trailing: Wrap(
                             spacing: 8,
                             children: [
@@ -201,16 +230,44 @@ class _UserScreenState extends State<UserScreen> {
                                 onPressed: () => _showForm(user),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete),
-                                onPressed: () async {
-                                  final confirmed = await showConfirmDialog(
-                                    context,
-                                    'Delete user',
-                                    'Delete ${user.name}?',
-                                  );
-                                  if (confirmed)
-                                    await provider.delete(user.id!);
-                                },
+                                icon: Icon(
+                                  user.isBanned
+                                      ? Icons.lock_open_rounded
+                                      : Icons.block_rounded,
+                                  color: canBan
+                                      ? (user.isBanned
+                                            ? Colors.green
+                                            : Colors.red)
+                                      : Colors.grey,
+                                ),
+                                tooltip: user.isBanned
+                                    ? 'Unban account'
+                                    : 'Ban account',
+                                onPressed: !canBan
+                                    ? null
+                                    : () async {
+                                        final confirmed = await showConfirmDialog(
+                                          context,
+                                          user.isBanned
+                                              ? 'Unban account'
+                                              : 'Ban account',
+                                          user.isBanned
+                                              ? 'Allow ${user.name} to login again?'
+                                              : 'Ban ${user.name}? This account will not be able to login.',
+                                        );
+                                        if (!confirmed) return;
+                                        await provider.setBanned(
+                                          user,
+                                          !user.isBanned,
+                                        );
+                                        if (authUser?.id == user.id &&
+                                            !user.isBanned) {
+                                          Provider.of<AuthProvider>(
+                                            context,
+                                            listen: false,
+                                          ).logout();
+                                        }
+                                      },
                               ),
                             ],
                           ),

@@ -7,29 +7,44 @@ import 'package:project_prm/screens/customer/customer_product_detail_screen.dart
 class CustomerProductsTab extends StatefulWidget {
   const CustomerProductsTab({super.key});
 
-  /// Used to pass an initial category filter from the home tab.
-  static String? initialCategory;
-
   @override
-  State<CustomerProductsTab> createState() => _CustomerProductsTabState();
+  State<CustomerProductsTab> createState() => CustomerProductsTabState();
 }
 
-class _CustomerProductsTabState extends State<CustomerProductsTab> {
+class CustomerProductsTabState extends State<CustomerProductsTab> {
   String _selectedCategory = 'All';
   String _searchText = '';
   double _minPrice = 0;
   double _maxPrice = 10000;
   bool _inStockOnly = false;
-  String _sortBy = 'name'; // name, price_low, price_high, newest, stock_low
+  String _sortBy = 'name';
   final TextEditingController _searchController = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    if (CustomerProductsTab.initialCategory != null) {
-      _selectedCategory = CustomerProductsTab.initialCategory!;
-      CustomerProductsTab.initialCategory = null;
-    }
+  /// Called from parent to set category filter
+  void setCategory(String category) {
+    setState(() => _selectedCategory = category);
+  }
+
+  void _clearAllFilters() {
+    setState(() {
+      _selectedCategory = 'All';
+      _searchText = '';
+      _searchController.clear();
+      _minPrice = 0;
+      _maxPrice = 10000;
+      _inStockOnly = false;
+      _sortBy = 'name';
+    });
+  }
+
+  int get _activeFilterCount {
+    var count = 0;
+    if (_selectedCategory != 'All') count++;
+    if (_searchText.isNotEmpty) count++;
+    if (_minPrice > 0 || _maxPrice < 10000) count++;
+    if (_inStockOnly) count++;
+    if (_sortBy != 'name') count++;
+    return count;
   }
 
   @override
@@ -179,186 +194,271 @@ class _CustomerProductsTabState extends State<CustomerProductsTab> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Search bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search products...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchText.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchText = '');
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-              ),
-              onChanged: (value) => setState(() => _searchText = value),
-            ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFFF4F7FB), Color(0xFFFFFFFF)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
           ),
-
-          // Category chips
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 6,
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0F4C81), Color(0xFF1C78D0)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  child: FilterChip(
-                    label: const Text('All'),
-                    selected: _selectedCategory == 'All',
-                    onSelected: (_) =>
-                        setState(() => _selectedCategory = 'All'),
-                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF1C78D0).withValues(alpha: 0.25),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
-                ...categories.map(
-                  (cat) => Padding(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.storefront_rounded,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Discover your next device',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${filtered.length} matches • ${categories.length} categories',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.8),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        hintText: 'Search products, specs, descriptions...',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchText.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchText = '');
+                                },
+                              )
+                            : null,
+                        fillColor: Colors.white,
+                      ),
+                      onChanged: (value) => setState(() => _searchText = value),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Category chips
+            SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 4,
                       vertical: 6,
                     ),
                     child: FilterChip(
-                      label: Text(cat.name),
-                      selected: _selectedCategory == cat.name,
+                      label: const Text('All'),
+                      selected: _selectedCategory == 'All',
+                      showCheckmark: false,
                       onSelected: (_) =>
-                          setState(() => _selectedCategory = cat.name),
+                          setState(() => _selectedCategory = 'All'),
                     ),
                   ),
-                ),
-              ],
+                  ...categories.map(
+                    (cat) => Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 6,
+                      ),
+                      child: FilterChip(
+                        label: Text(cat.name),
+                        selected: _selectedCategory == cat.name,
+                        showCheckmark: false,
+                        onSelected: (_) =>
+                            setState(() => _selectedCategory = cat.name),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
 
-          // Active filter indicators
-          if (_minPrice > 0 || _maxPrice < 10000 || _inStockOnly)
+            // Active filter indicators
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
               child: Row(
                 children: [
-                  if (_minPrice > 0 || _maxPrice < 10000)
-                    Chip(
-                      label: Text(
-                        '\$${_minPrice.toInt()} - \$${_maxPrice.toInt()}',
-                      ),
-                      deleteIcon: const Icon(Icons.close, size: 16),
-                      onDeleted: () => setState(() {
-                        _minPrice = 0;
-                        _maxPrice = 10000;
-                      }),
-                    ),
-                  const SizedBox(width: 8),
-                  if (_inStockOnly)
-                    Chip(
-                      label: const Text('In Stock'),
-                      deleteIcon: const Icon(Icons.close, size: 16),
-                      onDeleted: () => setState(() => _inStockOnly = false),
+                  Text(
+                    '${filtered.length} products found',
+                    style: TextStyle(color: Colors.grey[700], fontSize: 13),
+                  ),
+                  const Spacer(),
+                  if (_activeFilterCount > 0)
+                    TextButton.icon(
+                      onPressed: _clearAllFilters,
+                      icon: const Icon(Icons.restart_alt, size: 16),
+                      label: Text('Reset ($_activeFilterCount)'),
                     ),
                 ],
               ),
             ),
 
-          // Results count
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '${filtered.length} products found',
-                style: TextStyle(color: Colors.grey[600], fontSize: 13),
-              ),
-            ),
-          ),
-
-          // Product Grid
-          Expanded(
-            child: filtered.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.search_off,
-                          size: 64,
-                          color: Colors.grey[400],
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No products found',
-                          style: TextStyle(fontSize: 16, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () => setState(() {
-                            _selectedCategory = 'All';
-                            _searchText = '';
-                            _searchController.clear();
+            if (_minPrice > 0 ||
+                _maxPrice < 10000 ||
+                _inStockOnly ||
+                _sortBy != 'name')
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (_minPrice > 0 || _maxPrice < 10000)
+                        Chip(
+                          label: Text(
+                            '\$${_minPrice.toInt()} - \$${_maxPrice.toInt()}',
+                          ),
+                          deleteIcon: const Icon(Icons.close, size: 16),
+                          onDeleted: () => setState(() {
                             _minPrice = 0;
                             _maxPrice = 10000;
-                            _inStockOnly = false;
                           }),
-                          child: const Text('Clear all filters'),
                         ),
-                      ],
-                    ),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                          childAspectRatio: 0.62,
+                      if (_inStockOnly)
+                        Chip(
+                          label: const Text('In Stock'),
+                          deleteIcon: const Icon(Icons.close, size: 16),
+                          onDeleted: () => setState(() => _inStockOnly = false),
                         ),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final product = filtered[index];
-                      return _ProductCard(
-                        product: product,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                CustomerProductDetailScreen(product: product),
-                          ),
+                      if (_sortBy != 'name')
+                        Chip(
+                          label: Text('Sort: ${_sortBy.replaceAll('_', ' ')}'),
+                          deleteIcon: const Icon(Icons.close, size: 16),
+                          onDeleted: () => setState(() => _sortBy = 'name'),
                         ),
-                        onAddToCart: () async {
-                          if (authProvider.user == null) return;
-                          await cartProvider.addItem(
-                            authProvider.user!.id!,
-                            product.id!,
-                            1,
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('${product.name} added to cart'),
-                                behavior: SnackBarBehavior.floating,
-                                duration: const Duration(seconds: 1),
-                              ),
-                            );
-                          }
-                        },
-                      );
-                    },
+                    ],
                   ),
-          ),
-        ],
+                ),
+              ),
+
+            // Product Grid
+            Expanded(
+              child: filtered.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.search_off,
+                            size: 64,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'No products found',
+                            style: TextStyle(fontSize: 16, color: Colors.grey),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _clearAllFilters,
+                            child: const Text('Clear all filters'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                            childAspectRatio: 0.58,
+                          ),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final product = filtered[index];
+                        return _ProductCard(
+                          product: product,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  CustomerProductDetailScreen(product: product),
+                            ),
+                          ),
+                          onAddToCart: () async {
+                            if (authProvider.user == null) return;
+                            await cartProvider.addItem(
+                              authProvider.user!.id!,
+                              product.id!,
+                              1,
+                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${product.name} added to cart',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                  duration: const Duration(seconds: 1),
+                                ),
+                              );
+                            }
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -484,8 +584,8 @@ class _ProductCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -496,7 +596,13 @@ class _ProductCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Container(
-                    color: Colors.grey[100],
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFFF3F6FA), Color(0xFFE8EEF7)],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                    ),
                     child: product.imagePath != null
                         ? Image.asset(
                             product.imagePath!,
@@ -535,7 +641,7 @@ class _ProductCard extends StatelessWidget {
             Expanded(
               flex: 3,
               child: Padding(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -549,6 +655,30 @@ class _ProductCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        product.stock > 0
+                            ? '${product.stock} in stock'
+                            : 'Unavailable',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     if (product.description != null)
                       Text(
                         product.description!,
@@ -568,7 +698,7 @@ class _ProductCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     SizedBox(
                       width: double.infinity,
-                      height: 32,
+                      height: 36,
                       child: ElevatedButton.icon(
                         onPressed: outOfStock ? null : onAddToCart,
                         icon: const Icon(Icons.add_shopping_cart, size: 16),
@@ -578,6 +708,9 @@ class _ProductCard extends StatelessWidget {
                         ),
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ),

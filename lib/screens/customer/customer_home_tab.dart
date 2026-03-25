@@ -3,11 +3,12 @@ import 'package:provider/provider.dart';
 import 'package:project_prm/models/models.dart';
 import 'package:project_prm/providers/app_providers.dart';
 import 'package:project_prm/screens/customer/customer_product_detail_screen.dart';
-import 'package:project_prm/screens/customer/customer_products_tab.dart';
 import 'package:project_prm/screens/notification_screen.dart';
 
 class CustomerHomeTab extends StatelessWidget {
-  const CustomerHomeTab({super.key});
+  final void Function(String? category)? onCategorySelected;
+
+  const CustomerHomeTab({super.key, this.onCategorySelected});
 
   @override
   Widget build(BuildContext context) {
@@ -214,30 +215,7 @@ class CustomerHomeTab extends StatelessWidget {
   }
 
   void _navigateToProductsTab(BuildContext context, {String? categoryName}) {
-    if (categoryName != null) {
-      CustomerProductsTab.initialCategory = categoryName;
-    } else {
-      CustomerProductsTab.initialCategory = null;
-    }
-    // Switch to products tab (index 1)
-    _switchTab(context, 1);
-  }
-
-  void _switchTab(BuildContext context, int index) {
-    context.visitAncestorElements((element) {
-      if (element is StatefulElement) {
-        final state = element.state;
-        final typeName = state.runtimeType.toString();
-        if (typeName == '_CustomerMainScreenState') {
-          // Use setState via the state object
-          (state as dynamic).setState(() {
-            (state as dynamic)._currentIndex = index;
-          });
-          return false;
-        }
-      }
-      return true;
-    });
+    onCategorySelected?.call(categoryName);
   }
 }
 

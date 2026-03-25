@@ -95,6 +95,19 @@ These rules are suitable for development and admin-only usage without auth, but 
 2. Firebase is already configured for Android, iOS, macOS and Windows/Web options
 3. Run the app with `flutter run`
 
+## Reset Password Email Service
+
+The forgot-password flow stores and validates reset codes locally in SQLite, but actual email delivery should be handled by the small Node service in `reset_mail_api/`.
+
+1. Copy `reset_mail_api/.env.example` to `reset_mail_api/.env`
+2. Set `MAIL_USER` to the Gmail address that will send reset emails
+3. Set `MAIL_APP_PASSWORD` to the Gmail app password for that account
+4. Optionally set `MAIL_FROM` if you want a custom sender label
+5. Start the service with `npm install` then `npm start` inside `reset_mail_api/`
+6. Run Flutter with `--dart-define=RESET_MAIL_API_URL=http://localhost:8080/send-reset-code`
+
+If `RESET_MAIL_API_URL` is not configured, the app falls back to printing the reset code to debug output for local testing.
+
 ## Project Structure
 
 ```text

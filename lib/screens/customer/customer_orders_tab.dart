@@ -55,52 +55,115 @@ class _CustomerOrdersTabState extends State<CustomerOrdersTab>
           }
           final allOrders = snapshot.data ?? [];
 
-          return TabBarView(
-            controller: _tabController,
-            children: _statusTabs.map((status) {
-              final orders = status == 'All'
-                  ? allOrders
-                  : allOrders.where((o) => o.status == status).toList();
-
-              if (orders.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+          return Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFF4F7FB), Color(0xFFFFFFFF)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+            ),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Row(
                     children: [
-                      Icon(
-                        Icons.receipt_long_outlined,
-                        size: 64,
-                        color: Colors.grey[300],
+                      Expanded(
+                        child: _OrderSummaryCard(
+                          title: 'Total',
+                          value: '${allOrders.length}',
+                          icon: Icons.receipt_long,
+                          color: const Color(0xFF1565C0),
+                        ),
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        status == 'All' ? 'No orders yet' : 'No $status orders',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: Colors.grey,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _OrderSummaryCard(
+                          title: 'Pending',
+                          value:
+                              '${allOrders.where((o) => o.status == 'Pending').length}',
+                          icon: Icons.schedule,
+                          color: const Color(0xFFE67E22),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _OrderSummaryCard(
+                          title: 'Done',
+                          value:
+                              '${allOrders.where((o) => o.status == 'Delivered').length}',
+                          icon: Icons.check_circle,
+                          color: const Color(0xFF2E7D32),
                         ),
                       ),
                     ],
                   ),
-                );
-              }
-
-              return RefreshIndicator(
-                onRefresh: () async => setState(() {}),
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: orders.length,
-                  itemBuilder: (context, index) {
-                    final order = orders[index];
-                    return _OrderCard(
-                      order: order,
-                      onTap: () =>
-                          _showOrderDetails(context, order, orderProvider),
-                    );
-                  },
                 ),
-              );
-            }).toList(),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: _statusTabs.map((status) {
+                      final orders = status == 'All'
+                          ? allOrders
+                          : allOrders.where((o) => o.status == status).toList();
+
+                      if (orders.isEmpty) {
+                        return Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade100,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.receipt_long_outlined,
+                                  size: 42,
+                                  color: Colors.grey[400],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                status == 'All'
+                                    ? 'No orders yet'
+                                    : 'No $status orders',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      return RefreshIndicator(
+                        onRefresh: () async => setState(() {}),
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                          itemCount: orders.length,
+                          itemBuilder: (context, index) {
+                            final order = orders[index];
+                            return _OrderCard(
+                              order: order,
+                              onTap: () => _showOrderDetails(
+                                context,
+                                order,
+                                orderProvider,
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -175,12 +238,13 @@ class _OrderCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -200,8 +264,8 @@ class _OrderCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -252,6 +316,11 @@ class _OrderCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
+              Text(
+                'Tap to view items and delivery progress',
+                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 12),
               // Order Progress Indicator
               _OrderProgressBar(status: order.status),
             ],
@@ -319,6 +388,51 @@ class _OrderProgressBar extends StatelessWidget {
           ],
         );
       }),
+    );
+  }
+}
+
+class _OrderSummaryCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  const _OrderSummaryCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 18),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(title, style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+        ],
+      ),
     );
   }
 }

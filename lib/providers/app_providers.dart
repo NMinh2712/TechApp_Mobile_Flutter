@@ -1,4 +1,11 @@
+import 'dart:convert';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:project_prm/config/app_env.dart';
 import 'package:project_prm/database/database_helper.dart';
 import 'package:project_prm/models/models.dart';
 
@@ -23,6 +30,20 @@ class AuthProvider extends ChangeNotifier {
     final emailTrim = email.trim().toLowerCase();
     final passwordTrim = password.trim();
 
+    final emailRows = await _db.rawQuery(
+      'SELECT * FROM users WHERE LOWER(email) = ?',
+      [emailTrim],
+    );
+
+    if (emailRows.isEmpty) {
+      throw Exception('Email not registered');
+    }
+
+    final foundUser = User.fromMap(emailRows.first);
+    if (foundUser.isBanned) {
+      throw Exception('account has been banned');
+    }
+
     final rows = await _db.rawQuery(
       'SELECT * FROM users WHERE LOWER(email) = ? AND password = ?',
       [emailTrim, passwordTrim],
@@ -34,15 +55,7 @@ class AuthProvider extends ChangeNotifier {
       return true;
     }
 
-    // extra debug check - distinguish not found vs wrong password
-    final emailRows = await _db.rawQuery(
-      'SELECT * FROM users WHERE LOWER(email) = ?',
-      [emailTrim],
-    );
-    if (emailRows.isNotEmpty) {
-      throw Exception('Wrong password');
-    }
-    throw Exception('Email not registered');
+    throw Exception('Wrong password');
   }
 
   Future<bool> register(User user) async {
@@ -67,11 +80,247 @@ class AuthProvider extends ChangeNotifier {
       email: user.email,
       password: newPassword,
       role: user.role,
+      isBanned: user.isBanned,
       phone: user.phone,
       address: user.address,
+      historyOrders: user.historyOrders,
     );
     await _db.update('users', updatedUser.toMap(), user.id!);
     return true;
+  }
+
+  Future<void> sendPasswordResetCode(String email) async {
+    final emailTrim = email.trim().toLowerCase();
+    final users = await _db.rawQuery(
+      'SELECT * FROM users WHERE LOWER(email) = ?',
+      [emailTrim],
+    );
+    if (users.isEmpty) {
+      throw Exception('Email not found');
+    }
+
+    final now = DateTime.now();
+    final existingRows = await _db.rawQuery(
+      'SELECT * FROM password_reset_requests WHERE LOWER(email) = ?',
+      [emailTrim],
+    );
+    if (existingRows.isNotEmpty) {
+      final blockedUntilRaw = existingRows.first['blocked_until'] as String?;
+      if (blockedUntilRaw != null && blockedUntilRaw.isNotEmpty) {
+        final blockedUntil = DateTime.tryParse(blockedUntilRaw);
+        if (blockedUntil != null && blockedUntil.isAfter(now)) {
+          final remaining = blockedUntil.difference(now).inSeconds;
+          throw Exception(
+            'Please wait $remaining seconds before requesting a new code',
+          );
+        }
+      }
+    }
+
+    final code = (100000 + (now.millisecondsSinceEpoch % 900000)).toString();
+    final expiresAt = now.add(const Duration(minutes: 10));
+
+    if (existingRows.isEmpty) {
+      await _db.insert('password_reset_requests', {
+        'email': emailTrim,
+        'code': code,
+        'expires_at': expiresAt.toIso8601String(),
+        'failed_attempts': 0,
+        'blocked_until': null,
+        'verified': 0,
+        'requested_at': now.toIso8601String(),
+      });
+    } else {
+      final dbClient = await _db.database;
+      await dbClient.update(
+        'password_reset_requests',
+        {
+          'code': code,
+          'expires_at': expiresAt.toIso8601String(),
+          'failed_attempts': 0,
+          'blocked_until': null,
+          'verified': 0,
+          'requested_at': now.toIso8601String(),
+        },
+        where: 'LOWER(email) = ?',
+        whereArgs: [emailTrim],
+      );
+    }
+
+    await _deliverResetCodeEmail(emailTrim, code);
+  }
+
+  Future<void> _deliverResetCodeEmail(String email, String code) async {
+    if (!AppEnv.hasResetMailApi) {
+      debugPrint('Password reset code for $email: $code');
+      return;
+    }
+    final uri = _resolveResetMailApiUri();
+    debugPrint('Sending password reset code for $email via $uri');
+
+    late final http.Response response;
+    try {
+      response = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': email, 'code': code}),
+          )
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw Exception(
+        'Timed out while connecting to the verification email service',
+      );
+    } catch (error) {
+      throw Exception('Unable to reach the verification email service: $error');
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      debugPrint(
+        'Reset mail API failed (${response.statusCode}): ${response.body}',
+      );
+      throw Exception('Unable to send verification email');
+    }
+
+    debugPrint('Reset mail API succeeded (${response.statusCode}) for $email');
+  }
+
+  Uri _resolveResetMailApiUri() {
+    final rawUrl = AppEnv.resetMailApiUrl.trim();
+    final parsedUri = Uri.parse(rawUrl);
+
+    var normalizedUri = parsedUri;
+    final normalizedPath = parsedUri.path.trim();
+    if (normalizedPath.isEmpty || normalizedPath == '/') {
+      normalizedUri = parsedUri.replace(path: '/send-reset-code');
+    }
+
+    final isAndroidEmulator =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final isLoopbackHost =
+        normalizedUri.host == 'localhost' || normalizedUri.host == '127.0.0.1';
+    if (isAndroidEmulator && isLoopbackHost) {
+      normalizedUri = normalizedUri.replace(host: '10.0.2.2');
+    }
+
+    return normalizedUri;
+  }
+
+  Future<void> verifyPasswordResetCode(String email, String code) async {
+    final emailTrim = email.trim().toLowerCase();
+    final codeTrim = code.trim();
+    final rows = await _db.rawQuery(
+      'SELECT * FROM password_reset_requests WHERE LOWER(email) = ?',
+      [emailTrim],
+    );
+    if (rows.isEmpty) {
+      throw Exception('Please request a new verification code');
+    }
+
+    final row = rows.first;
+    final now = DateTime.now();
+    final blockedUntilRaw = row['blocked_until'] as String?;
+    if (blockedUntilRaw != null && blockedUntilRaw.isNotEmpty) {
+      final blockedUntil = DateTime.tryParse(blockedUntilRaw);
+      if (blockedUntil != null && blockedUntil.isAfter(now)) {
+        throw Exception(
+          'Too many incorrect attempts. Please wait ${blockedUntil.difference(now).inMinutes + 1} minutes before requesting a new code',
+        );
+      }
+    }
+
+    final expiresAt = DateTime.parse(row['expires_at'] as String);
+    if (expiresAt.isBefore(now)) {
+      throw Exception('Verification code has expired');
+    }
+
+    final dbClient = await _db.database;
+    final storedCode = row['code'] as String;
+    final failedAttempts = (row['failed_attempts'] as num?)?.toInt() ?? 0;
+    if (storedCode != codeTrim) {
+      final nextAttempts = failedAttempts + 1;
+      if (nextAttempts >= 5) {
+        final blockedUntil = now.add(const Duration(minutes: 5));
+        await dbClient.update(
+          'password_reset_requests',
+          {
+            'failed_attempts': nextAttempts,
+            'blocked_until': blockedUntil.toIso8601String(),
+            'verified': 0,
+          },
+          where: 'LOWER(email) = ?',
+          whereArgs: [emailTrim],
+        );
+        throw Exception(
+          'Too many incorrect attempts. Please wait 5 minutes before requesting a new code',
+        );
+      }
+
+      await dbClient.update(
+        'password_reset_requests',
+        {'failed_attempts': nextAttempts, 'verified': 0},
+        where: 'LOWER(email) = ?',
+        whereArgs: [emailTrim],
+      );
+      throw Exception('Incorrect verification code');
+    }
+
+    await dbClient.update(
+      'password_reset_requests',
+      {'verified': 1, 'failed_attempts': 0, 'blocked_until': null},
+      where: 'LOWER(email) = ?',
+      whereArgs: [emailTrim],
+    );
+  }
+
+  Future<void> resetPasswordWithCode(String email, String newPassword) async {
+    final emailTrim = email.trim().toLowerCase();
+    final rows = await _db.rawQuery(
+      'SELECT * FROM password_reset_requests WHERE LOWER(email) = ?',
+      [emailTrim],
+    );
+    if (rows.isEmpty) {
+      throw Exception('Please request a new verification code');
+    }
+
+    final row = rows.first;
+    final verified = ((row['verified'] as num?)?.toInt() ?? 0) == 1;
+    if (!verified) {
+      throw Exception('Please verify the code first');
+    }
+
+    final expiresAt = DateTime.parse(row['expires_at'] as String);
+    if (expiresAt.isBefore(DateTime.now())) {
+      throw Exception('Verification code has expired');
+    }
+
+    final success = await resetPassword(emailTrim, newPassword);
+    if (!success) {
+      throw Exception('Email not found');
+    }
+
+    final dbClient = await _db.database;
+    await dbClient.delete(
+      'password_reset_requests',
+      where: 'LOWER(email) = ?',
+      whereArgs: [emailTrim],
+    );
+  }
+
+  Future<Duration?> getPasswordResetBlockRemaining(String email) async {
+    final emailTrim = email.trim().toLowerCase();
+    final rows = await _db.rawQuery(
+      'SELECT blocked_until FROM password_reset_requests WHERE LOWER(email) = ?',
+      [emailTrim],
+    );
+    if (rows.isEmpty) return null;
+    final raw = rows.first['blocked_until'] as String?;
+    if (raw == null || raw.isEmpty) return null;
+    final blockedUntil = DateTime.tryParse(raw);
+    if (blockedUntil == null || blockedUntil.isBefore(DateTime.now())) {
+      return null;
+    }
+    return blockedUntil.difference(DateTime.now());
   }
 
   void logout() {
@@ -140,7 +389,7 @@ class CartProvider extends ChangeNotifier {
 
   Future<void> deleteItem(int id) async {
     await _db.delete('cart_items', id);
-    if (_currentUserId != null) await load(_currentUserId!);
+    await load(_currentUserId);
   }
 
   Future<void> clearCart(int userId) async {
@@ -208,6 +457,23 @@ class UserProvider extends BaseProvider<User> {
   Future<void> update(User user) async {
     if (user.id == null) return;
     await _db.update('users', user.toMap(), user.id!);
+    await load();
+  }
+
+  Future<void> setBanned(User user, bool isBanned) async {
+    if (user.id == null) return;
+    final updated = User(
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      password: user.password,
+      role: user.role,
+      isBanned: isBanned,
+      phone: user.phone,
+      address: user.address,
+      historyOrders: user.historyOrders,
+    );
+    await _db.update('users', updated.toMap(), user.id!);
     await load();
   }
 }
@@ -434,14 +700,14 @@ class ChatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Send a message and create a notification for the receiver
+  /// Send a message and create a notification for the receiver only
   Future<void> sendMessage(
     ChatMessage msg,
     NotificationProvider notifProvider,
   ) async {
     await _db.insert('chat_messages', msg.toMap());
 
-    // Create notification for receiver
+    // Create notification for receiver (not sender)
     final senderRows = await _db.rawQuery(
       'SELECT name FROM users WHERE id = ?',
       [msg.senderId],
@@ -462,6 +728,8 @@ class ChatProvider extends ChangeNotifier {
       ),
     );
 
+    // Reload sender's notifications (not receiver's)
+    await notifProvider.load(msg.senderId);
     await loadConversation(msg.senderId, msg.receiverId);
   }
 
@@ -570,8 +838,6 @@ class NotificationProvider extends ChangeNotifier {
 
   Future<void> create(AppNotification notification) async {
     await _db.insert('notifications', notification.toMap());
-    // Auto-reload if we know the userId
-    await load(notification.userId);
   }
 
   Future<void> markAsRead(int notificationId, int userId) async {

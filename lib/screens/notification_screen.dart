@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:project_prm/models/models.dart';
@@ -12,10 +14,21 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
+  Timer? _refreshTimer;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadNotifications());
+    _refreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      _loadNotifications();
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadNotifications() async {
@@ -76,11 +89,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Color _notifColor(String type) {
     switch (type) {
       case 'chat':
-        return Colors.blueAccent;
+        return const Color(0xFF1565C0);
       case 'order':
-        return Colors.orange;
+        return const Color(0xFFE65100);
       case 'system':
-        return Colors.green;
+        return const Color(0xFF43A047);
       default:
         return Colors.grey;
     }
@@ -103,7 +116,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
-        automaticallyImplyLeading: false,
         actions: [
           Consumer<NotificationProvider>(
             builder: (_, provider, __) {
@@ -143,8 +155,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
           return RefreshIndicator(
             onRefresh: _loadNotifications,
             child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
               itemCount: notifications.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (_, i) {
                 final notif = notifications[i];
                 final isUnread = notif.isRead == 0;
@@ -163,12 +176,21 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       provider.delete(notif.id!, auth.user!.id!);
                     }
                   },
-                  child: Container(
+                  child: Material(
                     color: isUnread
-                        ? Colors.blue.withValues(alpha: 0.05)
-                        : null,
+                        ? _notifColor(notif.type).withValues(alpha: 0.06)
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(18),
                     child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                       leading: CircleAvatar(
+                        radius: 24,
                         backgroundColor: _notifColor(
                           notif.type,
                         ).withValues(alpha: 0.15),
@@ -182,22 +204,25 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         notif.title,
                         style: TextStyle(
                           fontWeight: isUnread
-                              ? FontWeight.bold
-                              : FontWeight.normal,
+                              ? FontWeight.w700
+                              : FontWeight.w600,
                           fontSize: 14,
                         ),
                       ),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
                             notif.body,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey.shade700,
+                            ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           Text(
                             _formatTime(notif.createdAt),
                             style: TextStyle(
@@ -209,10 +234,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       ),
                       trailing: isUnread
                           ? Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: Colors.blueAccent,
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: _notifColor(notif.type),
                                 shape: BoxShape.circle,
                               ),
                             )

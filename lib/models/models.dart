@@ -6,6 +6,7 @@ class User {
   final String email;
   final String password;
   final String role;
+  final bool isBanned;
   final String? phone;
   final String? address;
   final List<int> historyOrders;
@@ -16,6 +17,7 @@ class User {
     required this.email,
     required this.password,
     required this.role,
+    this.isBanned = false,
     this.phone,
     this.address,
     this.historyOrders = const [],
@@ -27,6 +29,7 @@ class User {
     email: map['email'] as String,
     password: map['password'] as String,
     role: map['role'] as String,
+    isBanned: ((map['is_banned'] as num?)?.toInt() ?? 0) == 1,
     phone: map['phone'] as String?,
     address: map['address'] as String?,
     historyOrders: () {
@@ -52,10 +55,23 @@ class User {
     'email': email,
     'password': password,
     'role': role,
+    'is_banned': isBanned ? 1 : 0,
     'phone': phone,
     'address': address,
     'history_orders': jsonEncode(historyOrders),
   };
+}
+
+String? _normalizeAssetPath(String? rawPath) {
+  if (rawPath == null || rawPath.trim().isEmpty) return rawPath;
+  final trimmed = rawPath.trim().replaceAll('\\', '/');
+  if (trimmed.startsWith('assets/images/products/')) {
+    return trimmed.replaceFirst('assets/images/products/', 'assets/images/');
+  }
+  if (!trimmed.contains('/') && trimmed.contains('.')) {
+    return 'assets/images/$trimmed';
+  }
+  return trimmed;
 }
 
 class Category {
@@ -70,7 +86,7 @@ class Category {
     id: map['id'] as int?,
     name: map['name'] as String,
     description: map['description'] as String?,
-    imagePath: map['imagePath'] as String?,
+    imagePath: _normalizeAssetPath(map['imagePath'] as String?),
   );
 
   Map<String, dynamic> toMap() => {
@@ -127,7 +143,7 @@ class Product {
     categoryId: map['categoryId'] as int,
     stock: map['stock'] as int,
     description: map['description'] as String?,
-    imagePath: map['imagePath'] as String?,
+    imagePath: _normalizeAssetPath(map['imagePath'] as String?),
   );
 
   Map<String, dynamic> toMap() => {

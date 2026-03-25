@@ -1,9 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:project_prm/providers/app_providers.dart';
 import 'package:project_prm/screens/category_screen.dart';
 import 'package:project_prm/screens/dashboard_screen.dart';
-import 'package:project_prm/screens/inventory_screen.dart';
 import 'package:project_prm/screens/order_screen.dart';
 import 'package:project_prm/screens/product_screen.dart';
 import 'package:project_prm/screens/stock_movement_screen.dart';
@@ -22,6 +23,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
   bool _isLoading = true;
+  Timer? _notificationTimer;
 
   List<Widget> _screenWidgets = [];
   List<BottomNavigationBarItem> _navItems = [];
@@ -30,6 +32,26 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadAllData();
+    _startNotificationPolling();
+  }
+
+  @override
+  void dispose() {
+    _notificationTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startNotificationPolling() {
+    _notificationTimer?.cancel();
+    _notificationTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
+      if (!mounted) return;
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      if (auth.user == null) return;
+      await Provider.of<NotificationProvider>(
+        context,
+        listen: false,
+      ).load(auth.user!.id!);
+    });
   }
 
   Future<void> _loadAllData() async {
@@ -37,10 +59,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final productProv = Provider.of<ProductProvider>(context, listen: false);
     final categoryProv = Provider.of<CategoryProvider>(context, listen: false);
     final tagProv = Provider.of<TagProvider>(context, listen: false);
-    final inventoryProv = Provider.of<InventoryProvider>(
-      context,
-      listen: false,
-    );
     final orderProv = Provider.of<OrderProvider>(context, listen: false);
     final stockProv = Provider.of<StockMovementProvider>(
       context,
@@ -51,7 +69,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await productProv.load();
     await categoryProv.load();
     await tagProv.load();
-    await inventoryProv.load();
     await orderProv.load();
     await stockProv.load();
 
@@ -71,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final role =
           Provider.of<AuthProvider>(context, listen: false).user?.role ??
           'Staff';
-      final isAdmin = role == 'Admin';
+      final isAdmin = role.toLowerCase() == 'admin';
 
       if (isAdmin) {
         _screenWidgets = [
@@ -80,7 +97,6 @@ class _HomeScreenState extends State<HomeScreen> {
           const ProductScreen(),
           const CategoryScreen(),
           const TagScreen(),
-          const InventoryScreen(),
           const OrderScreen(),
           const StockMovementScreen(),
           const ChatListScreen(),
@@ -101,10 +117,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           BottomNavigationBarItem(icon: Icon(Icons.label), label: 'Tags'),
           BottomNavigationBarItem(
-            icon: Icon(Icons.inventory),
-            label: 'Inventory',
-          ),
-          BottomNavigationBarItem(
             icon: Icon(Icons.receipt_long),
             label: 'Orders',
           ),
@@ -115,11 +127,11 @@ class _HomeScreenState extends State<HomeScreen> {
           BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'Chat'),
         ];
       } else {
-        // Staff: Dashboard, Products (view), Inventory, Orders, Stock Movement, Chat
+        // Staff: Dashboard, Products, Categories, Orders, Stock Movement, Chat
         _screenWidgets = [
           const DashboardScreen(),
           const ProductScreen(),
-          const InventoryScreen(),
+          const CategoryScreen(),
           const OrderScreen(),
           const StockMovementScreen(),
           const ChatListScreen(),
@@ -134,8 +146,8 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Products',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.inventory),
-            label: 'Inventory',
+            icon: Icon(Icons.category),
+            label: 'Categories',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.receipt_long),
@@ -160,7 +172,37 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('PRM Dashboard - $role'),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                Icons.devices,
+                size: 20,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('TechApp', style: TextStyle(fontSize: 18)),
+                Text(
+                  role,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
         actions: [
           Consumer<NotificationProvider>(
             builder: (_, notifProvider, __) {
@@ -197,9 +239,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ? null
           : BottomNavigationBar(
               currentIndex: _currentIndex,
-              selectedItemColor: Colors.blueAccent,
-              unselectedItemColor: Colors.grey,
-              type: BottomNavigationBarType.fixed,
               onTap: (index) {
                 setState(() => _currentIndex = index);
               },

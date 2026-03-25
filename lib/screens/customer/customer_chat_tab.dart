@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:project_prm/models/models.dart';
@@ -15,11 +17,21 @@ class _CustomerChatTabState extends State<CustomerChatTab> {
   List<Map<String, dynamic>> _conversations = [];
   List<User> _availableUsers = [];
   bool _isLoading = true;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
+    _refreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      _loadData();
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -51,11 +63,11 @@ class _CustomerChatTabState extends State<CustomerChatTab> {
   Color _roleColor(String role) {
     switch (role.toLowerCase()) {
       case 'admin':
-        return Colors.red;
+        return const Color(0xFFE53935);
       case 'staff':
-        return Colors.blue;
+        return const Color(0xFF1565C0);
       default:
-        return Colors.green;
+        return const Color(0xFF43A047);
     }
   }
 
@@ -76,10 +88,7 @@ class _CustomerChatTabState extends State<CustomerChatTab> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Support Chat'),
-        automaticallyImplyLeading: false,
-      ),
+      appBar: AppBar(title: const Text('Support Chat')),
       body: _conversations.isEmpty
           ? _buildEmptyState()
           : RefreshIndicator(
@@ -161,16 +170,20 @@ class _CustomerChatTabState extends State<CustomerChatTab> {
                     ),
                     trailing: unread > 0
                         ? Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(
-                              color: Colors.blueAccent,
-                              shape: BoxShape.circle,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               '$unread',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 12,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           )

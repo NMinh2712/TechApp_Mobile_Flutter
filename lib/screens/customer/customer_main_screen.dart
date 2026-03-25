@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:project_prm/providers/app_providers.dart';
@@ -7,7 +9,6 @@ import 'package:project_prm/screens/customer/customer_cart_tab.dart';
 import 'package:project_prm/screens/customer/customer_chat_tab.dart';
 import 'package:project_prm/screens/customer/customer_orders_tab.dart';
 import 'package:project_prm/screens/customer/customer_profile_tab.dart';
-import 'package:project_prm/screens/notification_screen.dart';
 
 class CustomerMainScreen extends StatefulWidget {
   const CustomerMainScreen({super.key});
@@ -18,15 +19,17 @@ class CustomerMainScreen extends StatefulWidget {
 
 class _CustomerMainScreenState extends State<CustomerMainScreen> {
   int _currentIndex = 0;
+  final GlobalKey<CustomerProductsTabState> _productsKey = GlobalKey();
+  Timer? _notificationTimer;
 
-  final List<Widget> _tabs = const [
-    CustomerHomeTab(),
-    CustomerProductsTab(),
-    CustomerCartTab(),
-    CustomerChatTab(),
-    CustomerOrdersTab(),
-    CustomerProfileTab(),
-  ];
+  void switchToProductsTab({String? category}) {
+    setState(() {
+      _currentIndex = 1;
+    });
+    if (category != null) {
+      _productsKey.currentState?.setCategory(category);
+    }
+  }
 
   @override
   void initState() {
@@ -47,6 +50,26 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
         ).load(auth.user!.id!);
       }
     });
+    _startNotificationPolling();
+  }
+
+  @override
+  void dispose() {
+    _notificationTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startNotificationPolling() {
+    _notificationTimer?.cancel();
+    _notificationTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
+      if (!mounted) return;
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      if (auth.user == null) return;
+      await Provider.of<NotificationProvider>(
+        context,
+        listen: false,
+      ).load(auth.user!.id!);
+    });
   }
 
   @override
@@ -57,8 +80,19 @@ class _CustomerMainScreenState extends State<CustomerMainScreen> {
       (sum, item) => sum + item.quantity,
     );
 
+    final tabs = [
+      CustomerHomeTab(
+        onCategorySelected: (cat) => switchToProductsTab(category: cat),
+      ),
+      CustomerProductsTab(key: _productsKey),
+      const CustomerCartTab(),
+      const CustomerChatTab(),
+      const CustomerOrdersTab(),
+      const CustomerProfileTab(),
+    ];
+
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _tabs),
+      body: IndexedStack(index: _currentIndex, children: tabs),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) => setState(() => _currentIndex = index),

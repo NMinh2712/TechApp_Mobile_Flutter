@@ -65,208 +65,345 @@ class _CustomerCheckoutScreenState extends State<CustomerCheckoutScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
-      body: cartItems.isEmpty
-          ? const Center(child: Text('No items to checkout'))
-          : SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Order Items Section
-                  _SectionCard(
-                    title: 'Order Items',
-                    trailing: Text('$itemCount items'),
-                    child: Column(
-                      children: cartWithProduct.map((data) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFFF4F7FB), Color(0xFFFFFFFF)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: cartItems.isEmpty
+            ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer.withValues(alpha: 0.5),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 44,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'No items to checkout',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Add a few products first, then come back here.',
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
+                  ],
+                ),
+              )
+            : SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF163B65), Color(0xFF2E7DDB)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(
+                              0xFF2E7DDB,
+                            ).withValues(alpha: 0.22),
+                            blurRadius: 22,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  width: 50,
-                                  height: 50,
-                                  color: Colors.grey[100],
-                                  child: data.product.imagePath != null
-                                      ? Image.asset(
-                                          data.product.imagePath!,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Icon(
-                                                Icons.devices,
-                                                size: 24,
-                                              ),
-                                        )
-                                      : const Icon(Icons.devices, size: 24),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: const Icon(
+                                  Icons.lock_clock_outlined,
+                                  color: Colors.white,
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              Expanded(
+                              const Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      data.product.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w500,
+                                      'Secure checkout',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
+                                    SizedBox(height: 4),
                                     Text(
-                                      '${data.cartItem.quantity} x \$${data.product.price.toStringAsFixed(2)}',
-                                      style: TextStyle(
-                                        color: Colors.grey[600],
-                                        fontSize: 13,
-                                      ),
+                                      'Review everything before placing your order.',
+                                      style: TextStyle(color: Colors.white70),
                                     ),
                                   ],
                                 ),
                               ),
-                              Text(
-                                '\$${(data.product.price * data.cartItem.quantity).toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _CheckoutStat(
+                                  label: 'Items',
+                                  value: '$itemCount',
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _CheckoutStat(
+                                  label: 'Payment',
+                                  value: _paymentMethod == 'Cash on Delivery'
+                                      ? 'COD'
+                                      : _paymentMethod,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _CheckoutStat(
+                                  label: 'Total',
+                                  value: '\$${subtotal.toStringAsFixed(0)}',
                                 ),
                               ),
                             ],
                           ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Shipping Address
-                  _SectionCard(
-                    title: 'Shipping Address',
-                    child: TextField(
-                      controller: _addressController,
-                      decoration: InputDecoration(
-                        hintText: 'Enter your shipping address',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        prefixIcon: const Icon(Icons.location_on_outlined),
+                        ],
                       ),
-                      maxLines: 2,
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 18),
 
-                  // Payment Method
-                  _SectionCard(
-                    title: 'Payment Method',
-                    child: Column(
-                      children: [
-                        _PaymentOption(
-                          icon: Icons.money,
-                          title: 'Cash on Delivery',
-                          selected: _paymentMethod == 'Cash on Delivery',
-                          onTap: () => setState(
-                            () => _paymentMethod = 'Cash on Delivery',
+                    // Order Items Section
+                    _SectionCard(
+                      title: 'Order Items',
+                      trailing: Text('$itemCount items'),
+                      child: Column(
+                        children: cartWithProduct.map((data) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    width: 50,
+                                    height: 50,
+                                    color: Colors.grey[100],
+                                    child: data.product.imagePath != null
+                                        ? Image.asset(
+                                            data.product.imagePath!,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                const Icon(
+                                                  Icons.devices,
+                                                  size: 24,
+                                                ),
+                                          )
+                                        : const Icon(Icons.devices, size: 24),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        data.product.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${data.cartItem.quantity} x \$${data.product.price.toStringAsFixed(2)}',
+                                        style: TextStyle(
+                                          color: Colors.grey[600],
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '\$${(data.product.price * data.cartItem.quantity).toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Shipping Address
+                    _SectionCard(
+                      title: 'Shipping Address',
+                      child: TextField(
+                        controller: _addressController,
+                        decoration: InputDecoration(
+                          hintText: 'Enter your shipping address',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          prefixIcon: const Icon(Icons.location_on_outlined),
+                        ),
+                        maxLines: 2,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Payment Method
+                    _SectionCard(
+                      title: 'Payment Method',
+                      child: Column(
+                        children: [
+                          _PaymentOption(
+                            icon: Icons.money,
+                            title: 'Cash on Delivery',
+                            selected: _paymentMethod == 'Cash on Delivery',
+                            onTap: () => setState(
+                              () => _paymentMethod = 'Cash on Delivery',
+                            ),
+                          ),
+                          _PaymentOption(
+                            icon: Icons.credit_card,
+                            title: 'Credit Card',
+                            selected: _paymentMethod == 'Credit Card',
+                            onTap: () =>
+                                setState(() => _paymentMethod = 'Credit Card'),
+                          ),
+                          _PaymentOption(
+                            icon: Icons.account_balance_wallet,
+                            title: 'E-Wallet',
+                            selected: _paymentMethod == 'E-Wallet',
+                            onTap: () =>
+                                setState(() => _paymentMethod = 'E-Wallet'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Note
+                    _SectionCard(
+                      title: 'Order Note (Optional)',
+                      child: TextField(
+                        controller: _noteController,
+                        decoration: InputDecoration(
+                          hintText: 'Any special instructions...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                        _PaymentOption(
-                          icon: Icons.credit_card,
-                          title: 'Credit Card',
-                          selected: _paymentMethod == 'Credit Card',
-                          onTap: () =>
-                              setState(() => _paymentMethod = 'Credit Card'),
-                        ),
-                        _PaymentOption(
-                          icon: Icons.account_balance_wallet,
-                          title: 'E-Wallet',
-                          selected: _paymentMethod == 'E-Wallet',
-                          onTap: () =>
-                              setState(() => _paymentMethod = 'E-Wallet'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Note
-                  _SectionCard(
-                    title: 'Order Note (Optional)',
-                    child: TextField(
-                      controller: _noteController,
-                      decoration: InputDecoration(
-                        hintText: 'Any special instructions...',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                        maxLines: 2,
                       ),
-                      maxLines: 2,
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-                  // Bill Summary
-                  _SectionCard(
-                    title: 'Bill Summary',
-                    child: Column(
-                      children: [
-                        _BillRow(label: 'Subtotal', value: subtotal),
-                        _BillRow(label: 'Shipping', value: 0),
-                        _BillRow(label: 'Tax', value: 0),
-                        const Divider(thickness: 1),
-                        _BillRow(
-                          label: 'Total',
-                          value: subtotal,
-                          isBold: true,
-                          isLarge: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Place Order Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _isSubmitting
-                          ? null
-                          : () => _placeOrder(
-                              context,
-                              authProvider,
-                              cartProvider,
-                              productProvider,
-                              orderProvider,
-                              userProvider,
-                              cartItems,
-                              subtotal,
-                            ),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                    // Bill Summary
+                    _SectionCard(
+                      title: 'Bill Summary',
+                      child: Column(
+                        children: [
+                          _BillRow(label: 'Subtotal', value: subtotal),
+                          _BillRow(label: 'Shipping', value: 0),
+                          _BillRow(label: 'Tax', value: 0),
+                          const Divider(thickness: 1),
+                          _BillRow(
+                            label: 'Total',
+                            value: subtotal,
+                            isBold: true,
+                            isLarge: true,
+                          ),
+                        ],
                       ),
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Place Order Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => _placeOrder(
+                                context,
+                                authProvider,
+                                cartProvider,
+                                productProvider,
+                                orderProvider,
+                                userProvider,
+                                cartItems,
+                                subtotal,
                               ),
-                            )
-                          : Text(
-                              'Place Order - \$${subtotal.toStringAsFixed(2)}',
-                              style: const TextStyle(fontSize: 16),
-                            ),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(
+                                'Place Order - \$${subtotal.toStringAsFixed(2)}',
+                                style: const TextStyle(fontSize: 16),
+                              ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                    const SizedBox(height: 24),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 
@@ -305,22 +442,28 @@ class _CustomerCheckoutScreenState extends State<CustomerCheckoutScreen> {
           status: 'Pending',
           createdAt: DateTime.now(),
         ),
-        cartItems
-            .map(
-              (e) => OrderItem(
-                orderId: 0,
-                productId: e.productId,
-                quantity: e.quantity,
-                price: productProvider.items
-                    .cast<Product>()
-                    .firstWhere((p) => p.id == e.productId)
-                    .price,
-              ),
-            )
-            .toList(),
+        cartItems.map((e) {
+          final product = productProvider.items.cast<Product>().firstWhere(
+            (p) => p.id == e.productId,
+            orElse: () => Product(
+              id: e.productId,
+              name: 'Unknown',
+              price: 0,
+              categoryId: 0,
+              stock: 0,
+            ),
+          );
+          return OrderItem(
+            orderId: 0,
+            productId: e.productId,
+            quantity: e.quantity,
+            price: product.price,
+          );
+        }).toList(),
         productProvider,
       );
 
+      // Update user address and history, clear cart
       final updatedUser = User(
         id: user.id,
         name: user.name,
@@ -438,9 +581,10 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -484,7 +628,7 @@ class _PaymentOption extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         margin: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
           border: Border.all(
@@ -495,7 +639,18 @@ class _PaymentOption extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(8),
           color: selected
-              ? Theme.of(context).colorScheme.primary.withOpacity(0.05)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+              : null,
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
               : null,
         ),
         child: Row(
@@ -522,6 +677,44 @@ class _PaymentOption extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CheckoutStat extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _CheckoutStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+        ],
       ),
     );
   }

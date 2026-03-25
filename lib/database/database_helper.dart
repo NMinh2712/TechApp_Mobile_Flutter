@@ -26,7 +26,7 @@ class DatabaseHelper {
     }
     return await openDatabase(
       path,
-      version: 3,
+      version: 5,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -42,6 +42,7 @@ class DatabaseHelper {
         phone TEXT,
         address TEXT,
         role TEXT NOT NULL,
+        is_banned INTEGER NOT NULL DEFAULT 0,
         history_orders TEXT NOT NULL DEFAULT '[]'
       );
     ''');
@@ -160,6 +161,18 @@ class DatabaseHelper {
       );
     ''');
 
+    await db.execute('''
+      CREATE TABLE password_reset_requests(
+        email TEXT PRIMARY KEY,
+        code TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        failed_attempts INTEGER NOT NULL DEFAULT 0,
+        blocked_until TEXT,
+        verified INTEGER NOT NULL DEFAULT 0,
+        requested_at TEXT NOT NULL
+      );
+    ''');
+
     await _seedData(db);
   }
 
@@ -200,6 +213,36 @@ class DatabaseHelper {
         ''');
       } catch (_) {}
     }
+    if (oldVersion < 4) {
+      try {
+        await db.execute(
+          'ALTER TABLE users ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0',
+        );
+      } catch (_) {}
+      try {
+        await db.rawUpdate(
+          "UPDATE products SET imagePath = REPLACE(imagePath, 'assets/images/products/', 'assets/images/') WHERE imagePath LIKE 'assets/images/products/%'",
+        );
+        await db.rawUpdate(
+          "UPDATE categories SET imagePath = REPLACE(imagePath, 'assets/images/products/', 'assets/images/') WHERE imagePath LIKE 'assets/images/products/%'",
+        );
+      } catch (_) {}
+    }
+    if (oldVersion < 5) {
+      try {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS password_reset_requests(
+            email TEXT PRIMARY KEY,
+            code TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            failed_attempts INTEGER NOT NULL DEFAULT 0,
+            blocked_until TEXT,
+            verified INTEGER NOT NULL DEFAULT 0,
+            requested_at TEXT NOT NULL
+          );
+        ''');
+      } catch (_) {}
+    }
   }
 
   Future<void> _seedData(DatabaseExecutor executor) async {
@@ -211,6 +254,7 @@ class DatabaseHelper {
       'phone': '0900000000',
       'address': '123 Admin Street',
       'role': 'admin',
+      'is_banned': 0,
     });
     await executor.insert('users', {
       'name': 'Staff One',
@@ -219,6 +263,7 @@ class DatabaseHelper {
       'phone': '0900000001',
       'address': '456 Staff Road',
       'role': 'staff',
+      'is_banned': 0,
     });
     await executor.insert('users', {
       'name': 'Staff Two',
@@ -227,6 +272,7 @@ class DatabaseHelper {
       'phone': '0900000002',
       'address': '789 Staff Lane',
       'role': 'staff',
+      'is_banned': 0,
     });
     await executor.insert('users', {
       'name': 'Customer One',
@@ -235,6 +281,7 @@ class DatabaseHelper {
       'phone': '0900000003',
       'address': '321 Customer Blvd',
       'role': 'customer',
+      'is_banned': 0,
     });
     await executor.insert('users', {
       'name': 'Customer Two',
@@ -243,6 +290,7 @@ class DatabaseHelper {
       'phone': '0900000004',
       'address': '654 Customer Ave',
       'role': 'customer',
+      'is_banned': 0,
     });
     await executor.insert('users', {
       'name': 'Customer Three',
@@ -251,6 +299,7 @@ class DatabaseHelper {
       'phone': '0900000005',
       'address': '987 Customer Rd',
       'role': 'customer',
+      'is_banned': 0,
     });
 
     // Categories
@@ -258,27 +307,27 @@ class DatabaseHelper {
       {
         'name': 'Smartphones',
         'description': 'Mobile devices',
-        'imagePath': 'assets/images/products/smartphones.png',
+        'imagePath': 'assets/images/iphone14.png',
       },
       {
         'name': 'Laptops',
         'description': 'Portable computers',
-        'imagePath': 'assets/images/products/laptops.png',
+        'imagePath': 'assets/images/macbook_pro.png',
       },
       {
         'name': 'Headphones',
         'description': 'Audio devices',
-        'imagePath': 'assets/images/products/headphones.png',
+        'imagePath': 'assets/images/sony_wh1000xm5.png',
       },
       {
         'name': 'Accessories',
         'description': 'Gadgets and peripherals',
-        'imagePath': 'assets/images/products/accessories.png',
+        'imagePath': 'assets/images/anker_powerbank.png',
       },
       {
         'name': 'Gaming',
         'description': 'Gaming hardware',
-        'imagePath': 'assets/images/products/gaming.png',
+        'imagePath': 'assets/images/ps5.png',
       },
     ];
     for (var category in categories) {
@@ -298,7 +347,7 @@ class DatabaseHelper {
         'categoryId': 1,
         'stock': 10,
         'description': 'Apple smartphone',
-        'imagePath': 'assets/images/products/iphone14.png',
+        'imagePath': 'assets/images/iphone14.png',
       },
       {
         'name': 'Samsung Galaxy S23',
@@ -306,7 +355,7 @@ class DatabaseHelper {
         'categoryId': 1,
         'stock': 15,
         'description': 'Samsung flagship smartphone',
-        'imagePath': 'assets/images/products/galaxy_s23.png',
+        'imagePath': 'assets/images/galaxy_s23.png',
       },
       {
         'name': 'Google Pixel 8',
@@ -314,7 +363,7 @@ class DatabaseHelper {
         'categoryId': 1,
         'stock': 12,
         'description': 'Google smartphone',
-        'imagePath': 'assets/images/products/pixel8.png',
+        'imagePath': 'assets/images/pixel8.png',
       },
       {
         'name': 'MacBook Pro 16',
@@ -322,7 +371,7 @@ class DatabaseHelper {
         'categoryId': 2,
         'stock': 5,
         'description': 'Apple professional laptop',
-        'imagePath': 'assets/images/products/macbook_pro.png',
+        'imagePath': 'assets/images/macbook_pro.png',
       },
       {
         'name': 'Dell XPS 13',
@@ -330,7 +379,7 @@ class DatabaseHelper {
         'categoryId': 2,
         'stock': 8,
         'description': 'Dell ultraportable laptop',
-        'imagePath': 'assets/images/products/dell_xps.png',
+        'imagePath': 'assets/images/dell_xps.png',
       },
       {
         'name': 'HP Spectre x360',
@@ -338,7 +387,7 @@ class DatabaseHelper {
         'categoryId': 2,
         'stock': 9,
         'description': 'Convertible laptop',
-        'imagePath': 'assets/images/products/hp_spectre.png',
+        'imagePath': 'assets/images/hp_spectre.png',
       },
       {
         'name': 'Sony WH-1000XM5',
@@ -346,7 +395,7 @@ class DatabaseHelper {
         'categoryId': 3,
         'stock': 20,
         'description': 'Noise cancelling headphones',
-        'imagePath': 'assets/images/products/sony_wh1000xm5.png',
+        'imagePath': 'assets/images/sony_wh1000xm5.png',
       },
       {
         'name': 'AirPods Pro',
@@ -354,7 +403,7 @@ class DatabaseHelper {
         'categoryId': 3,
         'stock': 25,
         'description': 'Apple wireless earbuds',
-        'imagePath': 'assets/images/products/airpods_pro.png',
+        'imagePath': 'assets/images/airpods_pro.png',
       },
       {
         'name': 'Bose QuietComfort 45',
@@ -362,7 +411,7 @@ class DatabaseHelper {
         'categoryId': 3,
         'stock': 18,
         'description': 'Bose premium headphones',
-        'imagePath': 'assets/images/products/bose_qc45.png',
+        'imagePath': 'assets/images/bose_qc45.png',
       },
       {
         'name': 'Logitech MX Master 3',
@@ -370,7 +419,7 @@ class DatabaseHelper {
         'categoryId': 4,
         'stock': 30,
         'description': 'Wireless mouse',
-        'imagePath': 'assets/images/products/logitech_mx_master_3.png',
+        'imagePath': 'assets/images/logitech_mx_master_3.png',
       },
       {
         'name': 'Razer BlackWidow V4',
@@ -378,7 +427,7 @@ class DatabaseHelper {
         'categoryId': 4,
         'stock': 22,
         'description': 'Mechanical keyboard',
-        'imagePath': 'assets/images/products/razer_blackwidow.png',
+        'imagePath': 'assets/images/razer_blackwidow.png',
       },
       {
         'name': 'Anker Power Bank 20k',
@@ -386,7 +435,7 @@ class DatabaseHelper {
         'categoryId': 4,
         'stock': 40,
         'description': 'Portable charger',
-        'imagePath': 'assets/images/products/anker_powerbank.png',
+        'imagePath': 'assets/images/anker_powerbank.png',
       },
       {
         'name': 'USB-C 3.1 Cable',
@@ -394,7 +443,7 @@ class DatabaseHelper {
         'categoryId': 4,
         'stock': 65,
         'description': 'Fast charging cable',
-        'imagePath': 'assets/images/products/usb_c_cable.png',
+        'imagePath': 'assets/images/usb_c_cable.png',
       },
       {
         'name': 'Nintendo Switch OLED',
@@ -402,7 +451,7 @@ class DatabaseHelper {
         'categoryId': 5,
         'stock': 10,
         'description': 'Gaming console',
-        'imagePath': 'assets/images/products/switch_oled.png',
+        'imagePath': 'assets/images/switch_oled.png',
       },
       {
         'name': 'PlayStation 5',
@@ -410,7 +459,7 @@ class DatabaseHelper {
         'categoryId': 5,
         'stock': 7,
         'description': 'Sony gaming console',
-        'imagePath': 'assets/images/products/ps5.png',
+        'imagePath': 'assets/images/ps5.png',
       },
       {
         'name': 'Xbox Series X',
@@ -418,7 +467,7 @@ class DatabaseHelper {
         'categoryId': 5,
         'stock': 8,
         'description': 'Microsoft gaming console',
-        'imagePath': 'assets/images/products/xbox_series_x.png',
+        'imagePath': 'assets/images/xbox_series_x.png',
       },
       {
         'name': 'Logitech G435 Lightspeed',
@@ -426,7 +475,7 @@ class DatabaseHelper {
         'categoryId': 5,
         'stock': 14,
         'description': 'Wireless gaming headset',
-        'imagePath': 'assets/images/products/logitech_g435.png',
+        'imagePath': 'assets/images/logitech_g435.png',
       },
       {
         'name': 'Samsung T7 SSD 1TB',
@@ -434,7 +483,7 @@ class DatabaseHelper {
         'categoryId': 4,
         'stock': 27,
         'description': 'Portable SSD storage',
-        'imagePath': 'assets/images/products/samsung_t7.png',
+        'imagePath': 'assets/images/samsung_t7.png',
       },
       {
         'name': 'Amazon Echo Dot',
@@ -442,7 +491,7 @@ class DatabaseHelper {
         'categoryId': 4,
         'stock': 32,
         'description': 'Smart speaker',
-        'imagePath': 'assets/images/products/echo_dot.png',
+        'imagePath': 'assets/images/echo_dot.png',
       },
       {
         'name': 'Google Nest Hub',
@@ -450,7 +499,7 @@ class DatabaseHelper {
         'categoryId': 4,
         'stock': 28,
         'description': 'Smart home display',
-        'imagePath': 'assets/images/products/nest_hub.png',
+        'imagePath': 'assets/images/nest_hub.png',
       },
     ];
 
@@ -485,6 +534,7 @@ class DatabaseHelper {
       await txn.delete('products');
       await txn.delete('categories');
       await txn.delete('tags');
+      await txn.delete('password_reset_requests');
       await txn.delete('users');
 
       await _seedData(txn);

@@ -44,10 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Center(
                     child: Text(
                       'Your one-stop tech shop!',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey[700],
-                      ),
+                      style: TextStyle(fontSize: 16, color: Colors.grey[700]),
                     ),
                   ),
                   const SizedBox(height: 40),
@@ -117,15 +114,19 @@ class _LoginScreenState extends State<LoginScreen> {
                             return;
                           }
                         } catch (error) {
-                          final message = error
-                                  .toString()
-                                  .contains('Wrong password')
+                          final rawMessage = error.toString();
+                          final message =
+                              rawMessage.contains('account has been banned')
+                              ? 'account has been banned'
+                              : rawMessage.contains('Wrong password')
                               ? 'Incorrect password for this email'
                               : 'Email not registered';
                           setState(() => _errorMessage = message);
                           return;
                         }
-                        setState(() => _errorMessage = 'Invalid email or password');
+                        setState(
+                          () => _errorMessage = 'Invalid email or password',
+                        );
                       },
                       child: const Text('Login'),
                     ),
