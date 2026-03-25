@@ -149,9 +149,9 @@ class DatabaseHelper {
     }
   }
 
-  Future<void> _seedData(Database db) async {
+  Future<void> _seedData(DatabaseExecutor executor) async {
     // Users (2 staff, 1 admin, 3 customer)
-    await db.insert('users', {
+    await executor.insert('users', {
       'name': 'Admin Demo',
       'email': 'admin@demo.com',
       'password': 'admin123',
@@ -159,7 +159,7 @@ class DatabaseHelper {
       'address': '123 Admin Street',
       'role': 'admin',
     });
-    await db.insert('users', {
+    await executor.insert('users', {
       'name': 'Staff One',
       'email': 'staff1@demo.com',
       'password': 'staff123',
@@ -167,7 +167,7 @@ class DatabaseHelper {
       'address': '456 Staff Road',
       'role': 'staff',
     });
-    await db.insert('users', {
+    await executor.insert('users', {
       'name': 'Staff Two',
       'email': 'staff2@demo.com',
       'password': 'staff123',
@@ -175,7 +175,7 @@ class DatabaseHelper {
       'address': '789 Staff Lane',
       'role': 'staff',
     });
-    await db.insert('users', {
+    await executor.insert('users', {
       'name': 'Customer One',
       'email': 'customer1@demo.com',
       'password': 'customer123',
@@ -183,7 +183,7 @@ class DatabaseHelper {
       'address': '321 Customer Blvd',
       'role': 'customer',
     });
-    await db.insert('users', {
+    await executor.insert('users', {
       'name': 'Customer Two',
       'email': 'customer2@demo.com',
       'password': 'customer123',
@@ -191,7 +191,7 @@ class DatabaseHelper {
       'address': '654 Customer Ave',
       'role': 'customer',
     });
-    await db.insert('users', {
+    await executor.insert('users', {
       'name': 'Customer Three',
       'email': 'customer3@demo.com',
       'password': 'customer123',
@@ -229,13 +229,13 @@ class DatabaseHelper {
       },
     ];
     for (var category in categories) {
-      await db.insert('categories', category);
+      await executor.insert('categories', category);
     }
 
     // Tags kept for admin style
-    await db.insert('tags', {'name': 'Fast-Moving', 'color': '#e57373'});
-    await db.insert('tags', {'name': 'Low-Stock', 'color': '#ffb300'});
-    await db.insert('tags', {'name': 'New', 'color': '#4fc3f7'});
+    await executor.insert('tags', {'name': 'Fast-Moving', 'color': '#e57373'});
+    await executor.insert('tags', {'name': 'Low-Stock', 'color': '#ffb300'});
+    await executor.insert('tags', {'name': 'New', 'color': '#4fc3f7'});
 
     // Products (20 tech items)
     final products = [
@@ -402,17 +402,40 @@ class DatabaseHelper {
     ];
 
     for (final product in products) {
-      await db.insert('products', product);
+      await executor.insert('products', product);
     }
 
     // Inventories (mirror product stock)
     for (var i = 1; i <= products.length; i++) {
-      await db.insert('inventories', {
+      await executor.insert('inventories', {
         'productId': i,
         'warehouseId': 'WH-1',
         'quantity': products[i - 1]['stock'],
       });
     }
+  }
+
+  /// Clears local SQLite data and re-seeds demo content.
+  ///
+  /// Useful when the app has inconsistent local state ("crack") while
+  /// iterating on the schema/UI.
+  Future<void> resetLocalSeedData() async {
+    final dbClient = await database;
+    await dbClient.transaction((txn) async {
+      // Delete child rows first to satisfy foreign keys.
+      await txn.delete('cart_items');
+      await txn.delete('order_items');
+      await txn.delete('orders');
+      await txn.delete('stock_movements');
+
+      await txn.delete('inventories');
+      await txn.delete('products');
+      await txn.delete('categories');
+      await txn.delete('tags');
+      await txn.delete('users');
+
+      await _seedData(txn);
+    });
   }
 
   Future<int> insert(String table, Map<String, dynamic> values) async {

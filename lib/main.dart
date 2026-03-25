@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:project_prm/providers/app_providers.dart';
+import 'package:project_prm/database/database_helper.dart';
 import 'package:project_prm/screens/customer_home_screen.dart';
 import 'package:project_prm/screens/home_screen.dart';
 import 'package:project_prm/screens/login_screen.dart';
@@ -10,6 +12,20 @@ import 'package:project_prm/screens/reset_password_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Reset seed data once after local schema/UI iterations.
+  const seedResetKey = 'prm_local_seed_reset_v1';
+  const seedResetValue = 1;
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getInt(seedResetKey) != seedResetValue) {
+    try {
+      await DatabaseHelper().resetLocalSeedData();
+      await prefs.setInt(seedResetKey, seedResetValue);
+    } catch (e) {
+      // Don't block app start if reset fails; user can still use normal flows.
+      // ignore: avoid_print
+      print('Local seed reset failed: $e');
+    }
+  }
   runApp(const ProjectPrmLocalApp());
 }
 
